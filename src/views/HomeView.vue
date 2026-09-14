@@ -112,15 +112,14 @@ const time_till_soonest = computed(() => {
                             <div>
                                 <h2>GRC26</h2>
                                 <p>
-                                    Gryphon Racing's return to combustion. GRC26 marks the team's first internal combustion entry to competition since GRC19, built around a CBR600RR engine. The car debuts a full aerodynamics package for the first time in team history, including a front wing, sidepods, a rear wing, and a floor, giving the team its most aggressive aero platform to date.
+                                    GRC26 marks the team's first internal combustion entry to competition since GRC19, built around a CBR600RR engine. The car debuts a full aerodynamics package for the first time in team history, including a front wing, sidepods, a rear wing, and a floor, giving the team its most aggressive aero platform to date.
                                 </p>
                                 <img class="car_portrait" src="/current_cars/grc26_driver.webp" width="1000" height="667" alt="GRC26 Driver" />
                             </div>
                             <div>
                                 <h2>GRC22</h2>
                                 <p>
-                                    Gryphon Racing's new milestones. GRC22 marks the team's first fully electric car and advanced aero design built by Gryphon Racing. The team at Gryphon Racing has spent
-                                    countless hours developing the first ever electric car, custom gearbox + differential, and custom Vehicle Control Unit.
+                                    GRC22 marks a major milestone for Gryphon Racing as our first fully electric car, featuring an advanced aerodynamic design and countless hours of dedicated development into a custom gearbox, differential, and custom Vehicle Control Unit.
                                 </p>
                                 <img class="car_portrait" src="/current_cars/grc22_our_cars.webp" width="1000" height="667" alt="GRC22 Car Portrait" />
                             </div>
