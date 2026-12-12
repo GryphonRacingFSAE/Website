@@ -30,6 +30,8 @@ function onTick() {
     const instant = (Math.abs(y - lastY) / dt) * 1000 * 0.09;
     target = Math.min(MAX_KMH, instant > target ? instant : target * 0.9);
     kmh.value = Math.round(kmh.value + (target - kmh.value) * 0.25);
+    // Rounding would otherwise stall the needle at a couple of km/h when stopped
+    if (target < 1 && kmh.value < 4) kmh.value = 0;
     gear.value = kmh.value < 4 ? "N" : String(Math.min(6, 1 + Math.floor(kmh.value / 50)));
     progress.value = max > 0 ? Math.min(1, y / max) : 0;
     visible.value = y > window.innerHeight * 0.5;
