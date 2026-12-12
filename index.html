@@ -18,6 +18,33 @@
     <meta name="twitter:description" content="Gryphon Racing is a club where University of Guelph students can gain real-world engineering experience building a performance vehicle for Formula Student competitions">
     <link type="application/json+oembed" href="/oEmbed.json" />
 
+    <!-- Cover the page with a chequered flag from the very first paint; the animated flag in
+         FlagWave.vue takes over and waves it off. Skipped for reduced motion, and removed after
+         4s no matter what, so the page can never get stuck behind it. -->
+    <style>
+        html.flag-cover::after {
+            --sq: calc(18.6vh + 3vw);
+            content: "";
+            position: fixed;
+            inset: -50%;
+            z-index: 2999;
+            pointer-events: none;
+            background: repeating-conic-gradient(#161616 0 25%, #d2d2d2 0 50%) 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2);
+            transform: rotate(-11deg);
+        }
+    </style>
+    <script>
+        try {
+            if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                var root = document.documentElement;
+                root.classList.add("flag-cover");
+                setTimeout(function () {
+                    root.classList.remove("flag-cover");
+                }, 4000);
+            }
+        } catch (e) {}
+    </script>
+
     <!-- Other tags -->
     <title>Gryphon Racing</title>
     <meta charset="UTF-8">
