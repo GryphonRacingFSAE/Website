@@ -183,6 +183,11 @@ a {
     outline-offset: 3px;
 }
 
+/* Page stays put behind the open mobile menu */
+html.menu-open {
+    overflow: hidden;
+}
+
 .hidden {
     display: none;
 }

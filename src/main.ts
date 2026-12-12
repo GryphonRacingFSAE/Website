@@ -15,6 +15,13 @@ export const createApp = ViteSSG(
         if (isClient) {
             const { initMotion } = await import("@/motion");
             initMotion(router);
+
+            // Name the page in the tab, and start keyboard/screen-reader users at the new content
+            router.afterEach((to, from) => {
+                const title = to.meta.title as string | undefined;
+                document.title = title && to.path != "/" ? `${title} · Gryphon Racing` : "Gryphon Racing";
+                if (from.matched.length) document.getElementById("main")?.focus({ preventScroll: true });
+            });
         }
     },
 );
