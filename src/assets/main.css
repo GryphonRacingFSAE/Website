@@ -75,7 +75,6 @@
     --gryphon-dark-white: #E5E5E5;
     --gryphon-white: var(--gr-white);
 
-    --swiper-theme-color: var(--gr-red) !important;
 
     color-scheme: dark;
 }
@@ -283,27 +282,6 @@ html.menu-open {
 .btn-race:hover {
     background: var(--gr-white);
     color: var(--gr-black);
-}
-
-/* ---------- Third-party overrides ---------- */
-
-/* Car gallery slide numbers */
-.swiper-pagination-bullet {
-    width: 22px !important;
-    height: 22px !important;
-    border-radius: 0 !important;
-    text-align: center !important;
-    line-height: 22px !important;
-    font-family: var(--font-mono);
-    font-size: 11px !important;
-    color: var(--gr-black) !important;
-    opacity: 1 !important;
-    background: var(--gr-white) !important;
-}
-
-.swiper-pagination-bullet-active {
-    color: var(--gr-white) !important;
-    background: var(--gr-red) !important;
 }
 
 /* ---------- Accessibility ---------- */

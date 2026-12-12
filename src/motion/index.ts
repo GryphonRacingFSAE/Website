@@ -22,7 +22,9 @@ export function initMotion(router: Router) {
     }
 
     // Every new page starts at the grid: top of the page, triggers re-measured.
-    router.afterEach(async () => {
+    // Query-only changes (like picking a car) stay where they are.
+    router.afterEach(async (to, from) => {
+        if (to.path === from.path && from.matched.length) return;
         if (lenis) lenis.scrollTo(0, { immediate: true });
         else window.scrollTo(0, 0);
         await nextTick();

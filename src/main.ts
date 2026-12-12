@@ -20,7 +20,7 @@ export const createApp = ViteSSG(
             router.afterEach((to, from) => {
                 const title = to.meta.title as string | undefined;
                 document.title = title && to.path != "/" ? `${title} · Gryphon Racing` : "Gryphon Racing";
-                if (from.matched.length) document.getElementById("main")?.focus({ preventScroll: true });
+                if (from.matched.length && to.path != from.path) document.getElementById("main")?.focus({ preventScroll: true });
             });
         }
     },
