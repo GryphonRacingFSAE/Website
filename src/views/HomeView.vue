@@ -1,104 +1,66 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { ref, watch } from "vue";
 import NavFooter from "@/components/NavFooter.vue";
-import { useNow } from "@vueuse/core";
+import { useGsap, gsap } from "@/motion";
+import { introDone } from "@/motion/intro";
 
-const now = useNow();
+const hero = ref<HTMLElement | null>(null);
 
-function timeTill(date: Date) {
-    const ms_till = date.getTime() - now.value.getTime();
-    const days = Math.floor(ms_till / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((ms_till % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((ms_till % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((ms_till % (1000 * 60)) / 1000);
-    return { days, hours, minutes, seconds };
-}
+useGsap(hero, reduced => {
+    // Slow parallax on the team photo as the page scrolls away
+    if (!reduced) {
+        gsap.to(".hero-bg", {
+            yPercent: 18,
+            ease: "none",
+            scrollTrigger: { trigger: hero.value, start: "top top", end: "bottom top", scrub: true },
+        });
+    }
+    if (reduced) return;
 
-const events = [
-    {
-        name: "College Royal",
-        date: new Date(2024, 2, 17),
-    },
-    {
-        name: "GRC22 Reveal",
-        date: new Date(2024, 3, 6),
-    },
-    {
-        name: "Formula Hybrid + Electric",
-        date: new Date(2024, 3, 29),
-    },
-    {
-        name: "Michigan FSAE",
-        date: new Date(2024, 5, 12),
-    },
-    {
-        name: "Oakland Grand Prix",
-        date: new Date(2024, 5, 29),
-    },
-    {
-        name: "Pittsburgh Shootout",
-        date: new Date(2024, 8, 14),
-    },
-    {
-        name: "Formula Wheat V2",
-        date: new Date(2024, 8, 28),
-    },
-];
+    // Lights out: the title launches in, held until the opening flag has cleared
+    // so nothing animates underneath it.
+    const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
+    tl.from(".hero-title > span", { xPercent: -40, skewX: 18, opacity: 0, duration: 0.9, stagger: 0.08 }).from(
+        ".hero-copy .eyebrow, .hero-sub, .hero-crest",
+        { y: 16, opacity: 0, duration: 0.6, stagger: 0.06 },
+        "<0.15",
+    );
 
-const upcoming_events = computed(() => {
-    return events.filter(event => event.date > now.value).sort((a, b) => a.date.getTime() - b.date.getTime());
-});
-
-const time_till_soonest = computed(() => {
-    return timeTill(upcoming_events.value[0].date);
+    if (introDone.value) tl.play();
+    else {
+        const stop = watch(introDone, done => {
+            if (!done) return;
+            stop();
+            tl.play();
+        });
+    }
 });
 </script>
 
 <template>
-    <div class="landing_page_image">
-        <div class="overlay">
-            <img class="banner" src="/media/crest.svg" alt="Banner Image" />
-            <div class="upcoming_events" v-if="upcoming_events.length != 0">
-                <!-- The next event that we'll be attending -->
-                <h1>{{ upcoming_events[0].name }}</h1>
-                <div class="clock">
-                    <div>
-                        <h2>{{ time_till_soonest.days }}</h2>
-                        <h3>days</h3>
-                    </div>
-                    <div>
-                        <h2>{{ time_till_soonest.hours }}</h2>
-                        <h3>hours</h3>
-                    </div>
-                    <div>
-                        <h2>{{ time_till_soonest.minutes }}</h2>
-                        <h3>minutes</h3>
-                    </div>
-                    <div>
-                        <h2>{{ time_till_soonest.seconds }}</h2>
-                        <h3>seconds</h3>
-                    </div>
+    <div class="home">
+        <section ref="hero" class="hero" aria-labelledby="hero-title">
+            <div class="hero-bg" aria-hidden="true"></div>
+            <div class="hero-inner container">
+                <div class="hero-copy">
+                    <p class="eyebrow">University of Guelph · Formula SAE</p>
+                    <h1 id="hero-title" class="hero-title"><span>Gryphon</span> <span>Racing</span></h1>
+                    <p class="hero-sub">Student-designed, student-built race cars since 2002.</p>
+                    <img class="hero-crest" src="/media/crest.svg" width="88" height="88" alt="Gryphon Racing crest" />
                 </div>
-
-                <!-- Other events in order -->
-                <template v-if="upcoming_events.length > 1">
-                    <template v-for="(event, index) in upcoming_events" :key="event.name">
-                        <div v-if="index != 0" class="event">
-                            <h2>{{ event.name }}</h2>
-                            <h3>{{ event.date.toLocaleDateString("en-us", { year: "numeric", month: "short", day: "numeric" }) }}</h3>
-                        </div>
-                    </template>
-                </template>
             </div>
-        </div>
-        <div class="floating_scroll_body">
+        </section>
+        <div class="after_hero">
             <div class="additional_info">
                 <div class="about_us_section">
                     <div class="about_us">
-                        <h1>About Us</h1>
+                        <h2>About Us</h2>
                         <p>
-                            Gryphon Racing is a student-led engineering team at the University of Guelph that designs and builds race cars for Formula Student competitions. The team provides students with real-world engineering experience by working hands-on to design, build, test, and troubleshoot a high-performance vehicle. Through this process, members are able to explore and pursue their passion for engineering in a practical, team-based environment. <br /><br />
-                            Founded in 2002, Gryphon Racing has built 19 cars and competed in events such as Formula Michigan and the Toronto Shootout. Over the years, the team has evolved from producing small-displacement, gas-powered vehicles to developing electric vehicles featuring advanced aerodynamics and custom-designed systems.
+                            Gryphon Racing is a student-led engineering team at the University of Guelph that designs and builds race cars for Formula Student competitions. The team provides students
+                            with real-world engineering experience by working hands-on to design, build, test, and troubleshoot a high-performance vehicle. Through this process, members are able to
+                            explore and pursue their passion for engineering in a practical, team-based environment. <br /><br />
+                            Founded in 2002, Gryphon Racing has built 19 cars and competed in events such as Formula Michigan and the Toronto Shootout. Over the years, the team has evolved from
+                            producing small-displacement, gas-powered vehicles to developing electric vehicles featuring advanced aerodynamics and custom-designed systems.
                         </p>
                     </div>
                     <div class="about_us_img">
@@ -107,19 +69,21 @@ const time_till_soonest = computed(() => {
                 </div>
                 <div class="our_cars_section">
                     <div class="our_cars">
-                        <h1>Recent Cars</h1>
+                        <h2>Recent Cars</h2>
                         <div class="car_listings">
                             <div>
-                                <h2>GRC26</h2>
+                                <h3>GRC26</h3>
                                 <p>
-                                    GRC26 marks the team's first internal combustion entry to competition since GRC19, built around a CBR600RR engine. The car debuts a full aerodynamics package for the first time in team history, including a front wing, sidepods, a rear wing, and a floor, giving the team its most aggressive aero platform to date.
+                                    GRC26 marks the team's first internal combustion entry to competition since GRC19, built around a CBR600RR engine. The car debuts a full aerodynamics package for
+                                    the first time in team history, including a front wing, sidepods, a rear wing, and a floor, giving the team its most aggressive aero platform to date.
                                 </p>
                                 <img class="car_portrait" src="/current_cars/grc26_driver.webp" width="1000" height="667" alt="GRC26 Driver" />
                             </div>
                             <div>
-                                <h2>GRC22</h2>
+                                <h3>GRC22</h3>
                                 <p>
-                                    GRC22 marks a major milestone for Gryphon Racing as our first fully electric car, featuring an advanced aerodynamic design and countless hours of dedicated development into a custom gearbox, differential, and custom Vehicle Control Unit.
+                                    GRC22 marks a major milestone for Gryphon Racing as our first fully electric car, featuring an advanced aerodynamic design and countless hours of dedicated
+                                    development into a custom gearbox, differential, and custom Vehicle Control Unit.
                                 </p>
                                 <img class="car_portrait" src="/current_cars/grc22_our_cars.webp" width="1000" height="667" alt="GRC22 Car Portrait" />
                             </div>
@@ -133,21 +97,76 @@ const time_till_soonest = computed(() => {
 </template>
 
 <style scoped>
-.landing_page_image {
-    width: 100%;
-    height: 100%;
-
-    /* The image used */
-    background-image: url("/media/grc26_michigan_team.webp"); /* reminder: convert this image to webp */
-
-    /* Set a specific height */
+.hero {
+    position: relative;
     min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    isolation: isolate;
+}
 
-    /* Create the parallax scrolling effect */
-    background-attachment: fixed;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
+/* Team photo, darkened toward the text side so the copy stays readable */
+.hero-bg {
+    position: absolute;
+    inset: -10% 0 0;
+    z-index: -1;
+    background:
+        linear-gradient(90deg, rgb(0 0 0 / 0.85) 0%, rgb(0 0 0 / 0.45) 55%, rgb(0 0 0 / 0.2) 100%),
+        linear-gradient(0deg, var(--gr-black) 0%, transparent 35%),
+        url("/media/grc26_michigan_team.webp") center / cover no-repeat;
+}
+
+.hero-inner {
+    padding-block: calc(5em + 24px) 48px;
+}
+
+.hero-title {
+    margin: 0.2em 0 0.25em;
+    font-size: clamp(3rem, 1.6rem + 7vw, 8.5rem);
+    line-height: 0.88;
+    letter-spacing: -0.01em;
+}
+
+.hero-title > span {
+    display: block;
+    font-style: italic;
+}
+
+.hero-title > span:last-child {
+    color: var(--gr-red);
+}
+
+.hero-sub {
+    margin: 0;
+    max-width: 30ch;
+    font-size: var(--step-1);
+    line-height: 1.35;
+    color: var(--text);
+}
+
+.hero-crest {
+    display: block;
+    width: clamp(64px, 6vw, 88px);
+    height: auto;
+    margin-top: 1.6em;
+}
+
+@media screen and (max-width: 900px) {
+    .hero {
+        align-items: flex-start;
+    }
+
+    .hero-bg {
+        background:
+            linear-gradient(180deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.35) 40%, var(--gr-black) 100%),
+            url("/media/grc22_background.webp") center / cover no-repeat;
+    }
+
+    .hero-crest {
+        display: none;
+    }
 }
 
 .additional_info {
@@ -176,7 +195,7 @@ const time_till_soonest = computed(() => {
     padding: 0 40px;
 }
 
-.about_us h1 {
+.about_us h2 {
     margin-bottom: 0;
     font-size: 2.4em;
     text-decoration: underline;
@@ -216,7 +235,7 @@ const time_till_soonest = computed(() => {
     padding: 0 15%;
 }
 
-.our_cars > h1 {
+.our_cars > h2 {
     margin-bottom: 0;
     font-size: 2.4em;
     text-decoration: underline;
@@ -235,14 +254,6 @@ const time_till_soonest = computed(() => {
     width: 45%;
 }
 
-@media screen and (max-width: 800px) {
-    .landing_page_image {
-        background-attachment: scroll;
-        background-image: linear-gradient(#000 0%, #0003 33%), url("/media/grc22_background.webp");
-        min-height: 100vh;
-    }
-}
-
 @media screen and (max-width: 1000px) {
     .car_listings {
         flex-direction: column;
@@ -251,12 +262,20 @@ const time_till_soonest = computed(() => {
     .car_listings > div {
         width: 100%;
     }
+
+    .our_cars {
+        padding: 0 var(--gutter);
+    }
 }
 
 @media screen and (max-width: 1625px) {
     .about_us_section {
-        padding: 6vh;
+        padding: 6vh var(--gutter);
         flex-direction: column;
+    }
+
+    .about_us {
+        padding: 0;
     }
 
     .about_us_img > img {
@@ -266,7 +285,7 @@ const time_till_soonest = computed(() => {
     }
 }
 
-.car_listings > div > h2 {
+.car_listings > div > h3 {
     margin-bottom: 0;
 }
 
@@ -280,89 +299,5 @@ const time_till_soonest = computed(() => {
     width: 100%;
     height: auto;
     border-radius: 20px;
-}
-
-.floating_scroll_body {
-    z-index: 1;
-    width: 100%;
-    top: 100%;
-    background-color: rgba(255, 255, 255, 0);
-    position: absolute;
-}
-
-.event {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    width: 100%;
-}
-
-.event h2 {
-    width: 65%;
-    font-size: 22px;
-    padding-left: 5px;
-}
-
-.event h3 {
-    font-size: 18px;
-    padding-right: 5px;
-}
-
-.event > * {
-    margin: 10px 0;
-}
-
-.event > p {
-    font-weight: 600;
-}
-
-.clock {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-evenly;
-}
-.clock > div > h2 {
-    margin: 0.5em 0 0 0;
-    font-weight: 700;
-}
-.clock > div > h3 {
-    margin: 0 0 0.5em 0;
-    font-weight: 200;
-}
-
-.upcoming_events > h1 {
-    margin-bottom: 0;
-}
-
-.upcoming_events {
-    background-color: rgba(255, 255, 255, 0.7);
-    color: #000000;
-    width: 30%;
-    min-width: 350px;
-    border-radius: 20px;
-    align-items: center;
-    text-align: center;
-    padding-bottom: 15px;
-}
-
-.overlay {
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    align-items: center;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-}
-
-.banner {
-    padding-top: 4em; /* So we are not hidden under navbar on some screens */
-    width: 5%;
-    min-width: 100px;
-
-    position: fixed;
-    bottom: 25px;
-    left: 25px;
 }
 </style>
