@@ -14,7 +14,7 @@ import ScrollGauge from "@/components/ScrollGauge.vue";
     <main id="main" tabindex="-1">
         <RouterView />
     </main>
-    <NavFooter v-if="$route.path != '/'" />
+    <NavFooter />
     <ScrollGauge />
     <PageTransition />
 </template>
