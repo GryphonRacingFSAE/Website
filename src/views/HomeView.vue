@@ -71,11 +71,12 @@ useGsap(hero, reduced => {
     if (reduced) return;
 
     // Lights out: the title launches in, held until the opening flag has cleared
-    // so nothing animates underneath it.
+    // so nothing animates underneath it. The rest only slides up, no fade, so it's
+    // painted (under the flag) from the first frame and doesn't hold back LCP.
     const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
     tl.from(".hero-title > span", { xPercent: -40, skewX: 18, opacity: 0, duration: 0.9, stagger: 0.08 }).from(
         ".hero-copy .eyebrow, .hero-sub, .hero-crest",
-        { y: 16, opacity: 0, duration: 0.6, stagger: 0.06 },
+        { y: 16, duration: 0.6, stagger: 0.06 },
         "<0.15",
     );
 
