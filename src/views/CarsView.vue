@@ -1,25 +1,38 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
-import CarGallery from "@/components/CarGallery.vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import CarTrack from "@/components/CarTrack.vue";
+import CarPhotos, { type CarPhoto } from "@/components/CarPhotos.vue";
+import { gsap, prefersReducedMotion } from "@/motion";
 
-const ourCars = [
+type Photo = string | CarPhoto;
+interface Car {
+    id: number;
+    // File names inside public/all_cars/grc<id>/, or full photos from elsewhere in public/
+    images: Photo[];
+    about?: string;
+    stats?: Record<string, string>;
+    results?: Record<string, Record<string, string>>;
+}
+
+const ourCars: Car[] = [
     {
         id: 26,
-        images: ["front_view1", "front_view2", "rear_view", "noise_test"],
+        images: ["front_view1", "front_view2", "rear_view", "noise_test", { src: "/current_cars/grc26_driver.webp" }],
         about: "GRC26 is the return of internal combustion car with advanced aerodynamics.",
         stats: undefined,
         results: {
             "Formula Michigan IC": {
                 Overall: "78th / 111",
-                "Design Event":"64th / 104",
-                "Presentation Event":"47th / 131",
-                "Cost Event":"52th / 104",
-            }
-        }
+                "Design Event": "64th / 104",
+                "Presentation Event": "47th / 131",
+                "Cost Event": "52th / 104",
+            },
+        },
     },
     {
         id: 22,
-        images: ["grc22"],
+        images: ["grc22", { src: "/current_cars/grc22_our_cars.webp" }, { src: "/current_cars/grc22.webp", contain: true }],
         about: "GRC22 is the first fully electric car and advanced aero design built by Gryphon Racing.",
         stats: undefined,
         // stats: {
@@ -38,7 +51,7 @@ const ourCars = [
 
     {
         id: 19,
-        images: ["backfire", "driving", "parking", "team_photo", "transport"],
+        images: ["backfire", "driving", "parking", "team_photo", "transport", { src: "/current_cars/grc19.webp" }],
         about: undefined,
         stats: undefined,
         results: {
@@ -297,361 +310,378 @@ const ourCars = [
     },
 ];
 
-const currCarHasResults = ref(false);
-const selectedCar = ref(ourCars.at(0));
-const timelineRef = ref<HTMLElement | null>(null);
-
-function updateSelectedCar(id: number) {
-    selectedCar.value = ourCars.find(car => car.id === id);
-    currCarHasResults.value = selectedCar.value?.results != null;
+function photosOf(car: Car): CarPhoto[] {
+    return car.images.map(image => (typeof image == "string" ? { src: `/all_cars/grc${car.id}/${image}.webp` } : image));
 }
 
-function getCarImagePath(car: any) {
-    if (car.images && car.images.length > 0) {
-        return `/all_cars/grc${car.id}/${car.images[0]}.webp`;
-    }
-    return "";
+// Oldest first, the way the track runs
+const lineage = computed(() => [...ourCars].sort((a, b) => a.id - b.id));
+const trackCars = computed(() => lineage.value.map(car => ({ id: car.id, thumb: photosOf(car)[0]?.src })));
+
+const route = useRoute();
+const router = useRouter();
+const selectedId = ref(ourCars[0].id);
+const selected = computed(() => ourCars.find(car => car.id == selectedId.value) ?? ourCars[0]);
+const position = computed(() => lineage.value.indexOf(selected.value));
+const older = computed(() => lineage.value[position.value - 1]);
+const newer = computed(() => lineage.value[position.value + 1]);
+
+// The chosen car lives in the URL (/cars?car=19) so it can be linked to directly.
+// Read after mounting: the pre-rendered page always shows the newest car, and swapping
+// during hydration would leave mismatched markup behind.
+function applyQuery() {
+    const id = Number(route.query.car);
+    if (ourCars.some(c => c.id == id)) selectedId.value = id;
 }
+watch(() => route.query.car, applyQuery);
+onMounted(applyQuery);
+watch(selectedId, id => {
+    if (Number(route.query.car) != id) router.replace({ query: { car: id } });
+});
+
+// "78th / 111" -> { place: "78", field: "111" }; anything unusual is shown as written
+function parseResult(result: string) {
+    const match = result.match(/^\s*(\d+(?:\.\d+)?)\D*\/\s*(\d+(?:\.\d+)?)/);
+    return match ? { place: match[1], field: match[2] } : null;
+}
+
+const panel = ref<HTMLElement | null>(null);
+watch(selectedId, () => {
+    if (!panel.value || prefersReducedMotion()) return;
+    const q = gsap.utils.selector(panel.value);
+    gsap.fromTo(q(".big-number"), { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.7, ease: "expo.out" });
+    gsap.fromTo(q(".frame"), { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "power4.inOut" });
+    gsap.fromTo(q(".info > *:not(.big-number), .sheet"), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.05, ease: "power3.out", delay: 0.15 });
+});
 </script>
 
 <template>
-    <div class="cars_view">
-        <!-- Horizontal Timeline -->
-        <div class="timeline-container">
-            <h3 class="timeline-title">Gryphon Racing History</h3>
+    <div class="cars-view">
+        <header class="intro container">
+            <p class="eyebrow">Gryphon Racing history</p>
+            <h1>Our Cars</h1>
+            <p class="lede">Pick a car on the track to see it up close.</p>
+        </header>
 
-            <div class="timeline-wrapper">
-                <!-- Timeline -->
-                <div ref="timelineRef" class="timeline">
-                    <!-- Timeline Nodes with Car Images -->
-                    <div v-for="car in ourCars" :key="car.id" @click="updateSelectedCar(car.id)" class="timeline-node" :class="{ selected: selectedCar?.id === car.id }">
-                        <!-- Car Image -->
-                        <div class="car-image-container">
-                            <img v-if="car.images && car.images.length > 0" :src="getCarImagePath(car)" :alt="`GRC ${car.id}`" class="car-image" />
-                            <div v-else class="car-placeholder">
-                                <span>GRC {{ car.id }}</span>
-                            </div>
-                        </div>
+        <CarTrack v-model="selectedId" :cars="trackCars" />
 
-                        <!-- Car Label -->
-                        <div class="node-label">
-                            <span class="car-name">GRC {{ car.id }}</span>
-                        </div>
-                    </div>
+        <section id="car-panel" ref="panel" role="tabpanel" :aria-labelledby="`car-tab-${selected.id}`" class="panel container">
+            <div class="top">
+                <CarPhotos v-if="selected.images.length" :key="selected.id" :photos="photosOf(selected)" :label="`GRC ${selected.id}`" class="gallery" />
+                <div v-else class="gallery no-photos mono">
+                    <span>No photos of GRC {{ selected.id }} yet</span>
                 </div>
-            </div>
-        </div>
 
-        <!-- Display car and info -->
-        <div class="car_info">
-            <h1>GRC {{ selectedCar?.id }}</h1>
-            <div class="gallery" v-if="selectedCar?.images.length">
-                <CarGallery :id="selectedCar?.id || 0" :images="selectedCar?.images || []" />
-            </div>
+                <div class="info">
+                    <p class="big-number" aria-hidden="true"><span class="grc">GRC</span>{{ selected.id }}</p>
+                    <h2 class="sr-only">GRC {{ selected.id }}</h2>
+                    <p v-if="selected.about" class="about">{{ selected.about }}</p>
 
-            <div class="about_container" v-if="selectedCar?.about != null">
-                <h2>About</h2>
-                <p class="about">{{ selectedCar?.about }}</p>
-            </div>
-
-            <div class="table_container" v-if="selectedCar?.stats != null">
-                <h2>Statistics</h2>
-                <table class="stats_table">
-                    <tr v-for="(stat, key) in selectedCar?.stats" :key="key">
-                        <td>{{ key }}</td>
-                        <td>{{ stat }}</td>
-                    </tr>
-                </table>
-            </div>
-
-            <div class="results_container" v-if="selectedCar?.results != null">
-                <div class="table_container" v-for="(results, event) in selectedCar?.results" :key="event">
-                    <h2>{{ event }} Results</h2>
-                    <table class="stats_table">
-                        <tr v-for="(stat, key) in results" :key="key">
-                            <td>{{ key }}</td>
+                    <table v-if="selected.stats" class="spec">
+                        <caption class="sr-only">
+                            GRC
+                            {{
+                                selected.id
+                            }}
+                            specifications
+                        </caption>
+                        <tr v-for="(stat, key) in selected.stats" :key="key">
+                            <th scope="row">{{ key }}</th>
                             <td>{{ stat }}</td>
                         </tr>
                     </table>
+
+                    <nav class="step-cars" aria-label="Neighbouring cars">
+                        <button v-if="older" type="button" class="step" @click="selectedId = older.id">
+                            <span class="dir mono" aria-hidden="true">← Older</span>
+                            <span><span class="sr-only">Older car: </span>GRC {{ older.id }}</span>
+                        </button>
+                        <button v-if="newer" type="button" class="step next" @click="selectedId = newer.id">
+                            <span class="dir mono" aria-hidden="true">Newer →</span>
+                            <span><span class="sr-only">Newer car: </span>GRC {{ newer.id }}</span>
+                        </button>
+                    </nav>
                 </div>
             </div>
-        </div>
+
+            <div v-if="selected.results" class="sheets">
+                <section v-for="(results, event) in selected.results" :key="event" class="sheet">
+                    <h3 class="sheet-title">
+                        <span>{{ event }}</span>
+                        <span class="flag checker" aria-hidden="true"></span>
+                    </h3>
+                    <table class="timing">
+                        <caption class="sr-only">
+                            GRC
+                            {{
+                                selected.id
+                            }}
+                            results at
+                            {{
+                                event
+                            }}
+                        </caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Event</th>
+                                <th scope="col" class="num">Pos</th>
+                                <th scope="col" class="num">Field</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(result, name) in results" :key="name" :class="{ overall: name == 'Overall' }">
+                                <th scope="row">{{ String(name).replace(/ Event$/, "") }}</th>
+                                <template v-if="parseResult(result)">
+                                    <td class="num pos mono">P{{ parseResult(result)!.place }}</td>
+                                    <td class="num field mono">{{ parseResult(result)!.field }}</td>
+                                </template>
+                                <td v-else colspan="2" class="num mono">{{ result }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+            <p v-else class="no-results mono">No recorded results for GRC {{ selected.id }}.</p>
+        </section>
     </div>
 </template>
 
 <style scoped>
-.cars_view {
-    color: var(--gryphon-white);
-    background-color: var(--gryphon-black);
-    padding: 5.2em 0 4em;
-    display: flex;
-    flex-direction: column;
-    overflow-x: hidden;
-    width: 100%;
-}
-
-/* Timeline Container */
-.timeline-container {
-    width: 100%;
-    max-width: 100vw;
-    margin-bottom: 3em;
-    padding: 2em 0 1em;
+.cars-view {
+    padding: calc(72px + clamp(24px, 5vw, 64px)) 0 var(--section-gap);
     overflow-x: hidden;
 }
 
-.timeline-title {
-    text-align: center;
-    font-size: 4em;
-    text-decoration: underline;
-    text-decoration-color: var(--gryphon-red);
-    margin-bottom: 2em;
-    color: var(--gryphon-white);
-    padding: 0 2em;
+.intro h1 {
+    margin: 0.15em 0 0.2em;
+    font-size: var(--step-5);
+    font-style: italic;
+    line-height: 0.95;
 }
 
-.timeline-wrapper {
-    position: relative;
-    width: 100%;
+.lede {
+    max-width: 52ch;
+    margin: 0 0 clamp(8px, 2vw, 24px);
+    color: var(--text-dim);
+    font-size: var(--step-1);
+    line-height: 1.4;
+}
+
+.panel {
+    margin-top: clamp(16px, 3vw, 40px);
+}
+
+.top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: clamp(24px, 4vw, 56px);
+    align-items: start;
+}
+
+.no-photos {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 2;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: repeating-linear-gradient(-45deg, var(--surface-1) 0 14px, var(--surface-2) 14px 28px);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+
+.info {
     overflow: hidden;
 }
 
-/* Timeline - Horizontal Scroll with Mouse Wheel */
-.timeline {
+/* Race-number styling: hollow white digits with a small GRC prefix */
+.big-number {
     display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 3em 2em;
-    position: relative;
-    scroll-behavior: smooth;
-    gap: 2em;
+    align-items: flex-start;
+    gap: 0.12em;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(5rem, 3rem + 9vw, 11rem);
+    font-style: italic;
+    line-height: 0.9;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--gr-white);
 }
 
-/* Hide scrollbar but keep functionality */
-.timeline::-webkit-scrollbar {
-    display: none;
+.grc {
+    margin-top: 0.35em;
+    font-size: 0.22em;
+    color: var(--gr-red);
+    -webkit-text-stroke: 0;
 }
 
-.timeline {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+.about {
+    margin: 0.8em 0 0;
+    font-size: var(--step-1);
+    line-height: 1.45;
 }
 
-/* Timeline Node */
-.timeline-node {
-    min-width: 380px;
+.spec {
+    width: 100%;
+    margin-top: 1.2em;
+    border-collapse: collapse;
+}
+
+.spec th,
+.spec td {
+    padding: 0.5em 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.spec td {
+    text-align: right;
+}
+
+.step-cars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 1.6em;
+}
+
+.step {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    gap: 0.2em;
+    min-height: var(--tap);
+    padding: 0.7em 1em;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    text-align: left;
+    color: var(--text);
+    background: var(--surface-1);
+    border: 0;
+    border-left: 3px solid var(--line);
     cursor: pointer;
-    position: relative;
-    z-index: 1;
-    transition: all 0.3s ease;
-    flex-shrink: 0;
+    transition: border-color var(--dur-fast) ease;
 }
 
-.timeline-node:hover {
-    transform: scale(1.05);
+.step.next {
+    grid-column: 2;
+    text-align: right;
+    border-left: 0;
+    border-right: 3px solid var(--line);
 }
 
-.timeline-node.selected {
-    transform: scale(1.15);
+.dir {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
 }
 
-/* Car Image Container */
-.car-image-container {
-    width: 360px;
-    height: 250px;
-    border-radius: 12px;
-    overflow: hidden;
-    background-color: #2a2a2a;
-    border: 3px solid #444;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    transition: all 0.3s ease;
+@media (hover: hover) and (pointer: fine) {
+    .step:hover {
+        border-color: var(--gr-red);
+    }
+}
+
+.sheets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    gap: clamp(16px, 2.5vw, 32px);
+    margin-top: clamp(32px, 5vw, 64px);
+}
+
+/* Each competition reads like an official timing sheet */
+.sheet {
+    background: var(--surface-1);
+    border-top: 3px solid var(--gr-red);
+}
+
+.sheet-title {
     display: flex;
+    justify-content: space-between;
     align-items: center;
-    justify-content: center;
-    margin-bottom: 1em;
+    gap: 1em;
+    margin: 0;
+    padding: 0.8em 1em;
+    font-size: var(--step-1);
+    line-height: 1.15;
 }
 
-.timeline-node.selected .car-image-container {
-    border: 4px solid var(--gryphon-yellow);
-    box-shadow:
-        0 0 25px rgba(220, 20, 60, 0.6),
-        0 0 40px rgba(255, 215, 0, 0.4);
+.flag {
+    --sq: 5px;
+    flex: none;
+    width: 30px;
+    height: 20px;
 }
 
-.timeline-node:hover .car-image-container {
-    border-color: var(--gryphon-red);
-    box-shadow: 0 6px 16px rgba(220, 20, 60, 0.4);
-}
-
-/* Car Image */
-.car-image {
+.timing {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: all 0.3s ease;
+    border-collapse: collapse;
 }
 
-.timeline-node:hover .car-image {
-    transform: scale(1.05);
+.timing th,
+.timing td {
+    padding: 0.6em 1em;
+    text-align: left;
 }
 
-/* Car Placeholder (for cars without images) */
-.car-placeholder {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #333 0%, #1a1a1a 100%);
-    color: #666;
-    font-size: 1.5em;
-    font-weight: bold;
+.timing thead th {
+    padding-block: 0.4em;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    background: var(--surface-2);
 }
 
-.timeline-node.selected .car-placeholder {
-    background: linear-gradient(135deg, var(--gryphon-red) 0%, #1a1a1a 100%);
-    color: var(--gryphon-yellow);
+.timing tbody th {
+    font-weight: 500;
 }
 
-/* Node Label */
-.node-label {
-    text-align: center;
-    padding: 0.5em 1em;
-    border-radius: 8px;
-    background-color: transparent;
-    border: 2px solid transparent;
-    transition: all 0.3s ease;
+.timing tbody tr + tr {
+    border-top: 1px solid var(--surface-2);
+}
+
+.timing .num {
+    text-align: right;
+    width: 1%;
     white-space: nowrap;
 }
 
-.timeline-node.selected .node-label {
-    background-color: rgba(220, 20, 60, 0.2);
-    border: 2px solid var(--gryphon-red);
+.pos {
+    font-size: 1.05rem;
+    font-weight: 500;
 }
 
-.car-name {
-    font-size: 1em;
-    color: #999;
-    font-weight: normal;
-    transition: all 0.3s ease;
+.field {
+    color: var(--text-dim);
 }
 
-.timeline-node.selected .car-name {
-    font-size: 1.2em;
-    color: var(--gryphon-yellow);
-    font-weight: bold;
+.overall th,
+.overall .pos {
+    color: var(--gr-gold);
 }
 
-.timeline-node:hover .car-name {
-    color: var(--gryphon-white);
+.overall th {
+    box-shadow: inset 3px 0 0 var(--gr-red);
 }
 
-/* Car Info Section */
-.car_info {
-    width: 90%;
-    max-width: 1200px;
-    margin-left: auto;
-    margin-right: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+.no-results {
+    margin-top: 2em;
+    color: var(--text-dim);
 }
 
-.gallery {
-    margin-bottom: 2em;
-    display: flex;
-    justify-content: center;
-    width: 90%;
-}
-
-h1 {
-    text-align: center;
-    margin-bottom: 1em;
-}
-
-h2 {
-    margin-top: 0;
-    margin-bottom: 0.4em;
-}
-
-.about_container {
-    margin-top: 0;
-    margin-bottom: 2em;
-    width: 85%;
-    text-align: center;
-}
-
-.about_container p {
-    font-size: 1.3em;
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-.results_container {
-    width: 100%;
-}
-
-.table_container {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 2em;
-}
-
-.stats_table {
-    border-collapse: collapse;
-    width: 85%;
-    max-width: 750px;
-}
-
-.stats_table td,
-.stats_table th {
-    border: 1px solid #ddd;
-    padding: 8px;
-}
-
-.stats_table tr:nth-child(even) {
-    background-color: var(--gryphon-light-black);
-}
-
-/* Responsive Design */
-@media screen and (max-width: 850px) {
-    .timeline-container {
-        padding: 1em 0;
+@media screen and (max-width: 900px) {
+    .top {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .timeline-title {
-        font-size: 1.5em;
-        margin-bottom: 1.5em;
+    .info {
+        order: -1;
     }
 
-    .timeline {
-        padding: 2em 1em;
-        gap: 1.5em;
-    }
-
-    .timeline-node {
-        min-width: 150px;
-    }
-
-    .car-image-container {
-        width: 140px;
-        height: 95px;
-    }
-
-    .car-name {
-        font-size: 0.9em;
-    }
-
-    .timeline-node.selected .car-name {
-        font-size: 1.1em;
-    }
-
-    .car_info {
-        width: 95%;
+    .big-number {
+        font-size: clamp(4.5rem, 2rem + 14vw, 7rem);
     }
 }
 </style>
