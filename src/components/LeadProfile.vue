@@ -52,12 +52,14 @@ const profile_picture_url = computed(() => {
         <div class="card">
             <img :src="profile_picture_url" class="photo" :alt="has_photo ? `Headshot of ${props.name}` : ''" loading="lazy" decoding="async" width="400" height="400" />
             <div class="details">
-                <h3 class="name">{{ props.name }}</h3>
+                <h3 class="name">
+                    <!-- Stretched over the whole card, so the photo is clickable too -->
+                    <a v-if="linkedin" class="profile-link" :href="linkedin" target="_blank" rel="noopener">
+                        {{ props.name }}<span class="sr-only">, LinkedIn profile (opens in a new tab)</span>
+                    </a>
+                    <template v-else>{{ props.name }}</template>
+                </h3>
                 <p class="role mono">{{ props.title }}</p>
-                <a v-if="linkedin" class="linkedin" :href="linkedin" target="_blank" rel="noopener">
-                    LinkedIn <span aria-hidden="true">↗</span>
-                    <span class="sr-only">: {{ props.name }} (opens in a new tab)</span>
-                </a>
             </div>
         </div>
     </article>
@@ -122,28 +124,33 @@ const profile_picture_url = computed(() => {
     color: var(--gr-gold);
 }
 
-.linkedin {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    min-height: var(--tap);
-    margin-top: 0.3em;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--text);
-    text-decoration: underline;
-    text-decoration-color: var(--gr-red);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
+.profile-link {
+    color: inherit;
+    text-decoration: none;
 }
+
+.profile-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.profile-link:focus-visible {
+    outline: none;
+}
+
+.card:has(.profile-link:focus-visible) {
+    outline: 3px solid var(--gr-gold);
+    outline-offset: 3px;
+}
+
 
 @media (hover: hover) and (pointer: fine) {
     .slot:hover .photo {
         filter: none;
     }
 
-    .linkedin:hover {
+    .card:has(.profile-link):hover .name {
         color: var(--gr-gold);
     }
 }
