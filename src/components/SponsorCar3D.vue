@@ -24,6 +24,11 @@ let unmounted = false;
 onMounted(async () => {
     const reduced = prefersReducedMotion();
     spinning.value = !reduced;
+    // No point downloading three.js on a device that can't run it, show the photo straight away
+    if (!document.createElement("canvas").getContext("webgl2")) {
+        status.value = "failed";
+        return;
+    }
     try {
         const { createSponsorScene } = await import("@/three/sponsorScene");
         if (unmounted || !canvas.value) return;
@@ -62,10 +67,17 @@ function toggleSpin() {
 </script>
 
 <template>
-    <div ref="stage" class="stage" :class="status">
+    <div ref="stage" class="stage">
         <div class="view">
             <canvas v-show="status != 'failed'" ref="canvas" role="img" aria-label="3D race car model on a turntable, wearing the logos of our current sponsors"></canvas>
-            <img v-if="status == 'failed'" src="/current_cars/grc26_driver.webp" alt="GRC26 Driver" class="fallback" />
+            <img
+                v-if="status == 'failed'"
+                src="/current_cars/grc26_driver.webp"
+                srcset="/current_cars/grc26_driver_900.webp 900w, /current_cars/grc26_driver.webp 1624w"
+                sizes="(max-width: 1320px) 100vw, 1320px"
+                alt="GRC26 Driver"
+                class="fallback"
+            />
             <p v-if="status == 'loading'" class="loading mono" aria-hidden="true">Warming up the tyres…</p>
         </div>
 

@@ -12,6 +12,7 @@ const recentCars = [
     {
         id: 26,
         image: "/current_cars/grc26_driver.webp",
+        srcset: "/current_cars/grc26_driver_900.webp 900w, /current_cars/grc26_driver.webp 1624w",
         alt: "GRC26 Driver",
         text: "GRC26 marks the team's first internal combustion entry to competition since GRC19, built around a CBR600RR engine. The car debuts a full aerodynamics package for the first time in team history, including a front wing, sidepods, a rear wing, and a floor, giving the team its most aggressive aero platform to date.",
     },
@@ -129,7 +130,16 @@ useGsap(hero, reduced => {
                 <li v-for="car in recentCars" :key="car.id" class="car">
                     <div class="media-wrap">
                         <RouterLink :to="`/cars?car=${car.id}`" class="car-media">
-                            <img :src="car.image" width="1000" height="667" :alt="car.alt" loading="lazy" decoding="async" />
+                            <img
+                                :src="car.image"
+                                :srcset="car.srcset"
+                                sizes="(max-width: 900px) 100vw, 640px"
+                                width="1000"
+                                height="667"
+                                :alt="car.alt"
+                                loading="lazy"
+                                decoding="async"
+                            />
                         </RouterLink>
                         <span class="ghost-num" aria-hidden="true">{{ car.id }}</span>
                     </div>
